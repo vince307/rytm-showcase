@@ -1,0 +1,38 @@
+---
+// Kit round 3: #/confirm-email with its own visual panel (design-kit.md K13: `copyExtra.auth.confirmEmailVisual`).
+import AuthLayout from "@/layouts/AuthLayout.astro";
+import InlineAlert from "@/components/app/InlineAlert.astro";
+import ResendButton from "@/components/auth/ResendButton";
+import { buttonVariants } from "@/components/ui/button";
+import { getCopy } from "@/content/copy";
+import { PENDING_EMAIL_COOKIE } from "@/lib/auth-rules";
+
+const { copy, copyExtra } = getCopy(Astro.locals.locale);
+
+const c = copy.confirmEmail;
+const x = copyExtra.auth;
+const resent = Astro.url.searchParams.has("resent");
+const failed = Astro.url.searchParams.has("error");
+// Re-sending needs the address; signup left it in a short-lived cookie. Without it the button is not offered.
+const canResend = Boolean(Astro.cookies.get(PENDING_EMAIL_COOKIE)?.value);
+---
+
+<AuthLayout title={c.title} visual={x.confirmEmailVisual}>
+  <div class="text-xs font-extrabold tracking-[0.14em] text-excess-text uppercase">{c.eyebrow}</div>
+  <h1 class="mt-4 mb-2 text-[34px] tracking-[-0.06em]">{c.title}</h1>
+  <p class="mb-7 text-sm text-muted">{c.body}</p>
+  <div class="mb-[22px] grid gap-2">
+    {resent && <InlineAlert kind="success">{x.resent}</InlineAlert>}
+    {failed && <InlineAlert kind="error">{x.resendError}</InlineAlert>}
+    <InlineAlert kind="info">{c.spam}</InlineAlert>
+  </div>
+  {canResend && <ResendButton client:load label={c.resend} countdown={c.resendCountdown} justSent={resent} />}
+  <p class="mt-[22px] text-center text-[13px] text-muted">
+    <a
+      href="/login"
+      class:list={canResend ? "font-bold text-excess-text" : buttonVariants({ variant: "primary", size: "full" })}
+    >
+      {c.back}
+    </a>
+  </p>
+</AuthLayout>

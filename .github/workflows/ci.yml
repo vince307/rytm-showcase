@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx astro sync
+      - run: npm run lint
+      - run: npm run fixture:check
+      - run: npm test
+      - run: npx astro check
+      - run: npm run build
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+
+  # Database tests (pgTAP) and the auth-flow smoke test against `astro dev`, backed by a throwaway local Supabase.
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: supabase/setup-cli@v1
+        with:
+          # Pinned: `latest` drifted and pulled new images on every release.
+          version: 2.117.0
+      - run: npm ci
+      - name: Start local Supabase
+        run: |
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,storage-api,postgres-meta,supavisor
+          supabase status -o env | grep -E '^(API_URL|ANON_KEY)=' > supabase.env
+      # pgTAP (supabase/tests/database/): RLS isolation, import rules and account-deletion cascade.
+      - name: Run database tests
+        run: supabase test db
+      - name: Configure secrets for the dev server
+        run: |
+          source supabase.env
+          test -n "$API_URL" && test -n "$ANON_KEY" || { echo "local Supabase did not expose API_URL/ANON_KEY"; exit 1; }
+          printf 'SUPABASE_URL=%s\nSUPABASE_KEY=%s\nDEMO_EMAIL=demo@rytm.local\nCRON_SECRET=smoke-cron-secret\n' "$API_URL" "$ANON_KEY" > .env
+      - run: npm run build
+      - name: Run smoke test against the dev server
+        env:
+          ASTRO_TELEMETRY_DISABLED: 1
+        run: |
+          npm run dev -- --port 4321 &
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:4321/ && break; sleep 1; done
+          BASE_URL=http://localhost:4321 CRON_SECRET=smoke-cron-secret npm run smoke
+      - if: always()
+        run: supabase stop --no-backup

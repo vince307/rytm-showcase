@@ -1,0 +1,150 @@
+---
+// /home — kit `dashboard()` no-name variant (round 3): one `.stats-single` accent card, the `trendChart()`
+// `.monthly-trend` panel and the `.dashboard-fixed` „Koszty stałe” summary (FR-013, US-05, FR-012, US-04, S-07,
+// S-15). `loadPatternData` → `overLimitTrend(patterns, rows, thresholds)` → `fixedOverview(patterns, rows)` →
+// `homeStats(trend, fixed)`, all inside one `try` (S-06 follow-up: a `patternTxs` id-drift throw must not become a
+// 500 here; `/fixed` and `/patterns/<key>` got the same boundary in S-15). The pre-import state
+// (`referenceMonth === null`) reads the kit `home.*` empty-state keys.
+import AppLayout from "@/layouts/AppLayout.astro";
+import EmptyState from "@/components/app/EmptyState.astro";
+import InlineAlert from "@/components/app/InlineAlert.astro";
+import PageTitle from "@/components/app/PageTitle.astro";
+import Panel from "@/components/app/Panel.astro";
+import FixedSummary from "@/components/home/FixedSummary.astro";
+import PanelTitle from "@/components/app/PanelTitle.astro";
+import StatCard from "@/components/home/StatCard.astro";
+import TrendChart from "@/components/home/TrendChart.astro";
+import { buttonVariants } from "@/components/ui/button";
+import { getCopy, getMonths } from "@/content/copy";
+import { formatMoney, formatMonthAxis, formatSignedMoney, monthIndex, plural } from "@/lib/format";
+import { fixedOverview } from "@/lib/patterns/fixed";
+import { homeStats, type HomeStats } from "@/lib/patterns/home";
+import { loadPatternData } from "@/lib/patterns/load";
+import { overLimitTrend, trendBarHeight, type OverLimitTrend } from "@/lib/patterns/trend";
+import { createClient } from "@/lib/supabase";
+
+const { copy, copyExtra } = getCopy(Astro.locals.locale);
+
+const locale = Astro.locals.locale;
+
+const h = copyExtra.home;
+const e = copy.emptyState;
+
+// Same read shape as `/patterns` and `/fixed` — a failed read, including an unconfigured Supabase client, never
+// shows the empty state or a partial view.
+const supabase = createClient(Astro.request.headers, Astro.cookies);
+const dataResult = supabase ? await loadPatternData(supabase) : { error: new Error("Supabase is not configured") };
+// `referenceMonth` narrowed to `string` on the data branch, so the lead never needs a fallback (impl review).
+type HomeResult =
+  { error: unknown } | { referenceMonth: null } | { trend: OverLimitTrend; referenceMonth: string; stats: HomeStats };
+const result: HomeResult = (() => {
+  if ("error" in dataResult) return { error: dataResult.error };
+  try {
+    const trend = overLimitTrend(dataResult.patterns, dataResult.rows, dataResult.thresholds);
+    if (trend.referenceMonth === null) return { referenceMonth: null };
+    const fixed = fixedOverview(dataResult.patterns, dataResult.rows);
+    return { trend, referenceMonth: trend.referenceMonth, stats: homeStats(trend, fixed) };
+  } catch (err) {
+    return { error: err };
+  }
+})();
+if ("error" in result) {
+  // eslint-disable-next-line no-console -- server-side only; the runtime log is the one place this error is visible
+  console.error("home failed", result.error);
+}
+
+// Lead: kit `dashboard.descriptionNoName` (K24 delivered); the nominative is the kit's own `monthNames` key order
+// (pinned by `kit-contract.test.ts`), indexed by the shared `monthIndex` (`src/lib/format.ts`, also used for K25).
+const nominatives = getMonths(locale).nominative;
+const leadFor = (month: string) => copy.dashboard.descriptionNoName.replace("{month}", nominatives[monthIndex(month)]);
+
+const barsFor = (trend: OverLimitTrend) => {
+  const max = Math.max(0, ...trend.months.map((m) => m.overMinor));
+  return trend.months.map((m) => ({
+    label: formatMonthAxis(m.month, locale),
+    amount: formatMoney(m.overMinor, locale),
+    height: trendBarHeight(m.overMinor, max),
+    name: `${formatMonthAxis(m.month, locale)}: ${
+      m.overMinor === 0
+        ? copy.trend.zeroMarker
+        : copy.trend.amountLabel.replace("{amount}", formatMoney(m.overMinor, locale))
+    }`,
+  }));
+};
+
+// K25 — kit foot template `dashboard.stats[0].foot` with the app's genitive months (`copyExtra.home`).
+const deltaFootFor = (previous: NonNullable<HomeStats["previous"]>) =>
+  copy.dashboard.stats[0].foot
+    .replace("{delta}", formatSignedMoney(previous.deltaMinor, locale))
+    .replace("{month}", h.monthsGenitive[monthIndex(previous.month)]);
+
+// One text node per smoke-pinned count (`>1 koszt<`): built here so prettier never wraps it in the template.
+const costsText = (n: number) => `${n} ${plural(n, h.fixedSummary.costForms, locale)}`;
+---
+
+<AppLayout title={copy.dashboard.eyebrow} active="home">
+  {"error" in result ? (
+    <>
+      <PageTitle eyebrow={copy.dashboard.eyebrow} title={copy.dashboard.greetingNoName} />
+      <InlineAlert kind="error">{copy.components.error}</InlineAlert>
+    </>
+  ) : result.referenceMonth === null ? (
+    <>
+      <PageTitle eyebrow={copy.home.emptyEyebrow} title={copy.home.emptyTitle} lead={copy.home.emptyLead} />
+      <EmptyState
+        title={e.title}
+        body={e.body}
+        cta={e.cta}
+        href="/imports/new"
+        illustration="/rytm/illustrations/rytm-pusty-stan-jasny.svg"
+        illustrationAlt={copy.home.emptyIllustrationAlt}
+      />
+    </>
+  ) : (
+    <>
+      <PageTitle
+        eyebrow={copy.dashboard.eyebrow}
+        title={copy.dashboard.greetingNoName}
+        lead={leadFor(result.referenceMonth)}
+      >
+        <a href="/imports/new" class:list={buttonVariants({ variant: "primary" })}>
+          {copyExtra.patterns.upload}
+        </a>
+      </PageTitle>
+      <div class="mb-4 grid grid-cols-[minmax(260px,380px)] max-[360px]:grid-cols-[minmax(0,1fr)]">
+        <StatCard
+          accent
+          label={copy.dashboard.stats[0].label}
+          value={formatMoney(result.stats.overMinor, locale)}
+          foot={result.stats.previous ? deltaFootFor(result.stats.previous) : undefined}
+        />
+      </div>
+      <Panel>
+        <PanelTitle title={copy.trend.title}>
+          <span class="text-xs text-muted">{copy.trend.range}</span>
+        </PanelTitle>
+        <TrendChart
+          ariaLabel={copy.trend.gridLabel}
+          bars={barsFor(result.trend)}
+          legend={copy.trend.legend}
+          note={
+            result.trend.months.length < copy.trend.minimumMonths
+              ? copy.trend.tooShort.replace("{n}", String(copy.trend.minimumMonths))
+              : undefined
+          }
+          zeroNote={result.trend.months.some((m) => m.overMinor === 0) ? h.zeroNote : undefined}
+          noThreshold={!result.trend.hasThreshold ? copy.trend.noThreshold : undefined}
+        />
+      </Panel>
+      <FixedSummary
+        title={copy.dashboard.stats[1].label}
+        link={h.fixedSummary.link}
+        href="/fixed"
+        rows={[
+          { label: h.fixedSummary.risen, value: costsText(result.stats.fixedRisen) },
+          { label: h.fixedSummary.added, value: costsText(result.stats.fixedNew) },
+        ]}
+      />
+    </>
+  )}
+</AppLayout>

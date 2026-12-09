@@ -1,0 +1,20 @@
+# dependencies and build output
+node_modules/
+dist/
+.astro/
+
+# environment and secrets
+.env
+.env.*
+!.env.example
+
+# real bank statements never go into the repo
+data/
+*.csv
+!test/fixtures/**/*.csv
+
+# logs and system files
+*.log
+npm-debug.log*
+.DS_Store
+.idea/

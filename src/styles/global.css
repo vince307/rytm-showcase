@@ -1,0 +1,80 @@
+@import "./brand.css";
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* shadcn variables re-pointed at the kit tokens (MVP is light-only, G15). */
+:root {
+  --radius: 14px;
+  --background: var(--rytm-paper);
+  --foreground: var(--rytm-ink);
+  --card: #fff;
+  --card-foreground: var(--rytm-ink);
+  --popover: #fff;
+  --popover-foreground: var(--rytm-ink);
+  --primary: var(--rytm-ink);
+  --primary-foreground: var(--rytm-paper);
+  --secondary: var(--rytm-paper-soft);
+  --secondary-foreground: var(--rytm-ink);
+  --muted: var(--rytm-paper-soft);
+  --muted-foreground: var(--rytm-muted);
+  --accent: var(--rytm-paper-soft);
+  --accent-foreground: var(--rytm-ink);
+  --destructive: var(--rytm-excess-text);
+  --border: var(--rytm-line);
+  --input: var(--rytm-line);
+  --ring: var(--rytm-ink);
+}
+
+@theme inline {
+  --font-sans: var(--rytm-font);
+  --color-ink: var(--rytm-ink);
+  --color-paper: var(--rytm-paper);
+  --color-paper-soft: var(--rytm-paper-soft);
+  --color-excess: var(--rytm-excess);
+  --color-excess-text: var(--rytm-excess-text);
+  --color-muted: var(--rytm-muted);
+  --color-line: var(--rytm-line);
+  --color-green: var(--rytm-green);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 6px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply bg-paper text-ink font-sans antialiased;
+  }
+  body {
+    @apply m-0 min-w-80;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-bold;
+  }
+  button,
+  input {
+    font: inherit;
+  }
+}

@@ -1,0 +1,51 @@
+---
+import "../styles/global.css";
+import Banner from "@/components/Banner.astro";
+import { missingConfigs } from "@/lib/config-status";
+import { getCopy } from "@/content/copy";
+
+const { copy, copyExtra } = getCopy(Astro.locals.locale);
+
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const { title, description = copy.brand.ogSentence } = Astro.props;
+const fullTitle = `${title} — ${copy.brand.name}`;
+const ogImage = new URL("/rytm/social/rytm-og-1200x630.png", Astro.url.origin).toString();
+---
+
+<!doctype html>
+<html lang={Astro.locals.locale}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#202F40" />
+    <meta name="description" content={description} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/svg+xml" href="/rytm/favicon/favicon.svg" />
+    <link rel="alternate icon" href="/rytm/favicon/favicon.ico" />
+    <title>{fullTitle}</title>
+  </head>
+  <body>
+    {missingConfigs.map((cfg) => (
+      <Banner variant="error">
+        <strong>{copyExtra.config.warning}</strong> {copyExtra.config[cfg.messageKey]}
+        {cfg.docsUrl && (
+          <>
+            {" "}
+            <a href={cfg.docsUrl} target="_blank" rel="noopener noreferrer">
+              {copyExtra.config[cfg.docsLabelKey]}
+            </a>
+            .
+          </>
+        )}
+      </Banner>
+    ))}
+    <slot />
+  </body>
+</html>

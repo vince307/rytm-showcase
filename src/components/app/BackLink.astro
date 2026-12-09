@@ -1,0 +1,27 @@
+---
+// BackLink.astro — prototype .back-link (styles.css): icon `arrow-left` (15px) + label. The kit's own
+// `.back-link` colour is `ink` (verified in `prototype/styles.css`), matching the existing "Wróć do importów"
+// link (`ImportWizard.tsx`) — `text-ink`, not the plan draft's `text-muted` (S-04 faza 4 ADAPT: kept consistent
+// with the kit source and the sibling implementation rather than the plan's wording). The kit defines no
+// visible-focus rule for it; it composes the shared `focusRing` (field-styles.ts), like `buttonVariants`.
+import Icon from "@/components/Icon.astro";
+import { focusRing } from "@/components/app/field-styles";
+
+interface Props {
+  href: string;
+  label: string;
+}
+
+const { href, label } = Astro.props;
+---
+
+<a
+  href={href}
+  class:list={[
+    "text-ink inline-flex items-center gap-1.5 rounded-sm text-[13px] font-extrabold no-underline",
+    focusRing,
+  ]}
+>
+  <Icon name="arrow-left" size={15} />
+  {label}
+</a>
